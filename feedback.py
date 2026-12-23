@@ -13,7 +13,8 @@ def record(**fields):
 
 
 string = {"type": "string"}
-question = record(topic=string, assessment=string, strengths=string, gaps=string, corrections=string)
+question = record(topic=string, evidence=string, strengths=string, gaps=string, corrections=string,
+                  verdict={"type": "string", "enum": ["unanswered", "incorrect", "partial", "correct"]})
 FORMAT = {
     "type": "json_schema", "name": "interview_feedback", "strict": True,
     "schema": record(first=question, second=question,

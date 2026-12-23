@@ -1,6 +1,7 @@
 """Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE=live and OPENAI_API_KEY."""
 import json
 import os
+from grading import RUBRIC, grade, missing
 from topics import draw, load_topics
 from feedback import FORMAT, practice_feedback, previous_feedback, render
 import requests
@@ -21,6 +22,7 @@ st.markdown("""
 .evaluation th,.evaluation td {border:1px solid #D3D7DC; padding:.55rem .7rem;
     vertical-align:top; text-align:left; overflow-wrap:anywhere}
 .evaluation th {background:#E3EFFB;color:#215D98}
+.evaluation th:first-child {white-space:nowrap}
 .evaluation strong {color:#215D98}
 .evaluation p {margin:0 0 .65rem}
 .evaluation p:last-child {border-left:3px solid #215D98;padding:.6rem 1rem;background:#EDF4FC}
@@ -67,12 +69,14 @@ def get_reply():
     pair = st.session_state.pair
     if len(chat) == 2 and len(pair) == 1:
         pair.append(draw(topics, rotation))
+    if len(chat) == 4 and all(missing(chat[i]["content"], chat[i-1]["content"]) for i in (1, 3)):
+        return grade(pair, chat)
     if demo:
         if not chat:
             return pair[0]["basic"]
         if len(chat) == 2:
             return pair[1]["applied"]
-        return practice_feedback(pair)
+        return grade(pair, chat, practice_feedback(pair), practice=True)
 
     key = setting("OPENAI_API_KEY")
     if not key:
@@ -84,12 +88,7 @@ def get_reply():
     tasks = {
         0: "Ask one short basic question about an AI concept. Give only the question.",
         2: "Ask one harder applied business question on the second selected topic. Give only the question. No feedback.",
-        4: """Evaluate the two answers separately in order. For each, provide a short topic,
-a qualitative assessment, specific strengths, missing concepts and corrections to factual errors.
-Distinguish omissions from errors. Explicitly say when there is no factual error.
-Do not invent strengths, errors or scores. Give 2 to 4 review topics with specific study actions.
-End with one concrete oral exam recommendation based on these answers. Use concise plain text
-in every field without headings or Markdown. Do not ask more questions.""",
+        4: RUBRIC,
     }
     final = len(chat) == 4
     if final:
@@ -133,7 +132,7 @@ in every field without headings or Markdown. Do not ask more questions.""",
         st.session_state.failure = "OpenAI returned no interview text. Please retry."
         return None
     if final:
-        data = json.loads(text)
+        data = grade(pair, chat, json.loads(text))
         render(data)  # Check the structure before saving it in the session.
         return data
     return text
