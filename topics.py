@@ -20,12 +20,17 @@ def load_topics():
     lines = (ROOT / "questions.txt").read_text(encoding="utf-8").splitlines()
     if len(sections) != len(lines):
         raise ValueError("Check that each course section has a question pair.")
+    keys = (ROOT / "answers.txt").read_text(encoding="utf-8").splitlines()
+    if len(keys) != 2 * len(lines):
+        raise ValueError("Each question needs its own answer key.")
     topics = []
     for (source, title, notes), line in zip(sections, lines):
         index, basic, applied = line.split("|")
         paragraphs = [p for p in notes.splitlines() if p.startswith("- ")]
         point = paragraphs[int(index)-1][2:].replace("**", "")
-        topics.append(dict(source=source, title=title, notes=notes, point=point,
+        start = 2 * len(topics)
+        criteria = [key.split("|") for key in keys[start:start+2]]
+        topics.append(dict(criteria=criteria, source=source, title=title, notes=notes, point=point,
                            basic=basic, applied=applied))
     return topics
 

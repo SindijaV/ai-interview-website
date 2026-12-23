@@ -31,7 +31,7 @@ def para(value, size=11.5, color=ink, bold=False, gap=7, keep=False):
 def grid(columns, rows):
     cells = [[para(c, 10.5, blue, True, 0) for c in columns]]
     cells.extend([para(c, 10.5, gap=0) for c in row] for row in rows)
-    widths = [66, 146, width - 212] if len(columns) == 3 else [145, width - 145]
+    widths = [75, 197, width - 272] if len(columns) == 3 else [145, width - 145]
     return Table(cells, colWidths=widths, repeatRows=1, splitInRow=1, spaceAfter=12,
                  style=TableStyle([
                      ("BACKGROUND", (0, 0), (-1, 0), HexColor("#E3EFFB")),
@@ -77,6 +77,9 @@ def build_pdf(chat, practice):
         story.append(para(data))
     else:
         for heading, columns, rows in sections(data):
+            if heading == "Scoring guide":
+                story.append(para(rows[0][1], 10, muted, gap=10))
+                continue
             story.extend([CondPageBreak(92 if columns else 64), para(heading, 15, navy, True, 6, True)])
             if columns:
                 story.append(grid(columns, rows))

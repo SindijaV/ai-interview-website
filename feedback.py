@@ -13,21 +13,28 @@ def record(**fields):
 
 
 string = {"type": "string"}
-question = record(topic=string, evidence=string, strengths=string, gaps=string, corrections=string,
-                  verdict={"type": "string", "enum": ["unanswered", "incorrect", "partial", "correct"]})
+question = record(relevant={"type":"boolean"}, point_one=string, point_two=string,
+                  errors={"type":"array", "items":record(claim=string, correction=string)})
 FORMAT = {
     "type": "json_schema", "name": "interview_feedback", "strict": True,
-    "schema": record(first=question, second=question,
-                     review={"type": "array", "items": record(topic=string, focus=string)},
-                     recommendation=string),
+    "schema": record(first=question, second=question),
 }
+
+RULE = "Each supported point earns 1 mark. A factual error caps the score at 1/2. Skipped and off-topic answers earn 0. Unscored means manual review."
 
 def sections(data):
     questions = [data["first"], data["second"]]
     yield HEADINGS[0], ["Question", "Topic", "Assessment"], [
         [str(i), q["topic"], q["assessment"]] for i, q in enumerate(questions, 1)]
+    if "model" in questions[0]:
+        yield "Scoring guide", [], [["", RULE]]
     for heading, key in zip(HEADINGS[1:4], ("strengths", "gaps", "corrections")):
-        yield heading, [], [[f"Question {i}", q[key]] for i, q in enumerate(questions, 1)]
+        entries = []
+        for i, q in enumerate(questions, 1):
+            entries.append([f"Question {i}", q[key]])
+            if key == "corrections" and "model" in q:
+                entries.append([f"Model answer {i}", q["model"]])
+        yield heading, [], entries
     yield HEADINGS[4], ["Topic", "Focus"], [[r["topic"], r["focus"]] for r in data["review"]]
     yield HEADINGS[5], [], [["", data["recommendation"]]]
 
@@ -35,10 +42,14 @@ def sections(data):
 def render(data):
     html, text = [], []
     for title, columns, rows in sections(data):
+        if title == "Scoring guide":
+            html.append(f"<p class='rubric'>{escape(RULE)}</p>")
+            text.append(RULE)
+            continue
         html.append(f"<h3>{title}</h3>")
         text.append(title)
         if columns:
-            html.append("<table><thead><tr>" + "".join(f"<th>{c}</th>" for c in columns)
+            html.append(f'<table class="cols{len(columns)}"><thead><tr>' + "".join(f"<th>{c}</th>" for c in columns)
                         + "</tr></thead><tbody>")
             text.append(" | ".join(columns))
             for row in rows:
@@ -83,20 +94,3 @@ def previous_feedback(text):
     tips = [s[2:] for s in answers.splitlines() if s.startswith("- Recommendation:")]
     result["recommendation"] = " ".join(["Overall," + overall] + tips)
     return result
-
-
-def practice_feedback(pair):
-    results = {}
-    review = []
-    for key, topic in zip(("first", "second"), pair):
-        point = topic["point"]
-        results[key] = dict(
-            topic=topic["title"],
-            assessment="Self-check against the course notes.",
-            strengths="A strong answer explains this point in your own words. " + point,
-            gaps="Could you explain the mechanism?" if key == "first" else "Did you justify your business decision?",
-            corrections="Check any factual claims against the source below. Practice answers are ungraded.",
-        )
-        review.append(dict(topic=topic["title"], focus=topic["source"] + ".md — " + point.split(". ")[0]))
-    results.update(review=review, recommendation="Explain the first concept in one sentence. For the second scenario, name a decision, give a reason and describe one limitation.")
-    return results

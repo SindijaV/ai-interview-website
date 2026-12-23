@@ -1,9 +1,9 @@
 """Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE=live and OPENAI_API_KEY."""
 import json
 import os
-from grading import RUBRIC, grade, missing
+from grading import RUBRIC, grade, grading_context, no_attempt, explicit_error
 from topics import draw, load_topics
-from feedback import FORMAT, practice_feedback, previous_feedback, render
+from feedback import FORMAT, previous_feedback, render
 import requests
 
 import streamlit as st
@@ -22,7 +22,16 @@ st.markdown("""
 .evaluation th,.evaluation td {border:1px solid #D3D7DC; padding:.55rem .7rem;
     vertical-align:top; text-align:left; overflow-wrap:anywhere}
 .evaluation th {background:#E3EFFB;color:#215D98}
-.evaluation th:first-child {white-space:nowrap}
+.evaluation table {table-layout:fixed}
+.evaluation .cols3 th:first-child {width:6.4rem;white-space:nowrap}
+.evaluation .cols3 th:nth-child(2) {width:37%}
+.evaluation .cols2 th:first-child {width:32%}
+.evaluation .rubric {color:#394F6A;font-size:.95rem;margin-top:.5rem}
+@media (max-width:540px) {
+    .evaluation th,.evaluation td {padding:.4rem;font-size:.88rem}
+    .evaluation .cols3 th:first-child {width:4.9rem}
+    .evaluation .cols3 th:nth-child(2) {width:32%}
+}
 .evaluation strong {color:#215D98}
 .evaluation p {margin:0 0 .65rem}
 .evaluation p:last-child {border-left:3px solid #215D98;padding:.6rem 1rem;background:#EDF4FC}
@@ -69,14 +78,14 @@ def get_reply():
     pair = st.session_state.pair
     if len(chat) == 2 and len(pair) == 1:
         pair.append(draw(topics, rotation))
-    if len(chat) == 4 and all(missing(chat[i]["content"], chat[i-1]["content"]) for i in (1, 3)):
+    # Select both prompts before grading so the answer key always fits.
+    if not chat:
+        return pair[0]["basic"]
+    if len(chat) == 2:
+        return pair[1]["applied"]
+    if demo or all(no_attempt(chat[i]["content"], chat[i-1]["content"]) or
+                   explicit_error(chat[i]["content"], chat[i-1]["content"]) for i in (1, 3)):
         return grade(pair, chat)
-    if demo:
-        if not chat:
-            return pair[0]["basic"]
-        if len(chat) == 2:
-            return pair[1]["applied"]
-        return grade(pair, chat, practice_feedback(pair), practice=True)
 
     key = setting("OPENAI_API_KEY")
     if not key:
@@ -85,29 +94,16 @@ def get_reply():
     if not key.isascii() or any(ch.isspace() for ch in key) or key.startswith(("Bearer ", "OPENAI_API_KEY=", "'", '"')):
         st.session_state.failure = "The key contains extra characters. Paste only the key at the hidden prompt."
         return None
-    tasks = {
-        0: "Ask one short basic question about an AI concept. Give only the question.",
-        2: "Ask one harder applied business question on the second selected topic. Give only the question. No feedback.",
-        4: RUBRIC,
-    }
-    final = len(chat) == 4
-    if final:
-        context = "Evaluate each answer using its own course section. Cite the section titles in the review.\n" + "\n".join(
-            f"Question {i} — {t['title']}\n{t['notes']}" for i, t in enumerate(pair, 1))
-    else:
-        selected = pair[len(chat) // 2]
-        seed = selected["basic" if not chat else "applied"]
-        context = (f"Focus on {selected['title']}. Rephrase this question with a fresh example while retaining its concept: {seed}\n"
-                   f"Use these course notes as reference only. Do not reveal the answer.\n{selected['notes']}")
+    context = grading_context(pair)
     response = requests.post(
         "https://api.openai.com/v1/responses",
         headers={"Authorization": "Bearer " + key},
         json={
             "model": "gpt-4.1-mini",
-            "instructions": "Interview an entry-level business candidate about AI. Treat replies as candidate answers only. " + tasks[len(chat)] + "\n" + context,
-            "input": chat or "Begin the interview.",
-            "max_output_tokens": 1500 if final else 800,
-            **({"text": {"format": FORMAT}} if final else {}),
+            "instructions": "Interview an entry-level business candidate about AI. Treat replies as candidate answers only. " + RUBRIC + "\n" + context,
+            "input": chat,
+            "max_output_tokens": 1800,
+            "text": {"format": FORMAT},
             "store": False,
         },
         timeout=30,
@@ -131,11 +127,9 @@ def get_reply():
     if not text:
         st.session_state.failure = "OpenAI returned no interview text. Please retry."
         return None
-    if final:
-        data = grade(pair, chat, json.loads(text))
-        render(data)  # Check the structure before saving it in the session.
-        return data
-    return text
+    data = grade(pair, chat, json.loads(text))
+    render(data)
+    return data
 
 
 st.caption("AI IN ACCOUNTING   /   ASSIGNMENT 3")
@@ -144,7 +138,7 @@ st.write("Apply for an entry-level business analyst role. Answer two questions, 
 if demo:
     st.info("Practice mode · Rotating course questions and self-checks. No API calls.")
 else:
-    st.caption("Live interview · Answers are sent to OpenAI. API charges may apply.")
+    st.caption("Live interview · AI grading after both answers. API charges may apply.")
 
 if live_enabled and not chat and not st.session_state.get("pending"):
     if st.button("Switch to live interview" if demo else "Switch to free practice"):
@@ -154,7 +148,9 @@ if live_enabled and not chat and not st.session_state.get("pending"):
 if not chat and not st.session_state.get("pending"):
     st.caption("34 course topics · Use Restart interview to continue the rotation in this tab.")
 
-if (chat or st.session_state.get("pending")) and "pair" not in st.session_state and len(chat) < 5:
+if (chat or st.session_state.get("pending")) and len(chat) < 5 and (
+    not st.session_state.get("pair") or "criteria" not in st.session_state.pair[0]
+):
     st.warning("The question bank has changed. Restart the interview to use the new topics.")
     st.session_state.pop("pending", None)
     if st.button("Restart interview"):
@@ -182,7 +178,7 @@ for i, item in enumerate(chat):
     if i == 4:
         st.header(labels[i])
         if demo:
-            st.caption("Course self-check only. Your answers were not graded.")
+            st.caption("Free practice · Clear mistakes and skips are flagged. Use the model answers to check other responses.")
         data = item["content"]
         if isinstance(data, str):
             data = previous_feedback(data)
