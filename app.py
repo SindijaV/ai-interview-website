@@ -240,10 +240,12 @@ if st.session_state.get("pending"):
         st.rerun()
 
 if len(chat) == 5:
-    parts = [row["content"] for row in chat]
-    if isinstance(parts[-1], dict):
-        parts[-1] = render(parts[-1])[1]
-    transcript = "\n\n".join(label + "\n" + body for label, body in zip(labels, parts))
-    if demo:
-        transcript = "Practice only - simulated interview\n\n" + transcript
-    st.download_button("Download transcript", transcript, "practice.txt" if demo else "website_interview.txt")
+    from report import build_pdf
+
+    st.download_button(
+        "Download PDF report",
+        data=build_pdf(chat, demo),
+        file_name="practice_interview.pdf" if demo else "website_interview.pdf",
+        mime="application/pdf",
+        type="primary",
+    )

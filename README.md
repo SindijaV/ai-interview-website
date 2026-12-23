@@ -10,4 +10,4 @@ The bank contains 34 sections from IBM Technology, Anthropic Academy and Karpath
 
 Set `INTERVIEW_MODE` to `live` and supply `OPENAI_API_KEY` in Streamlit Secrets or the local environment. Keep the key out of Git. Anyone with access to the site can start a live interview and use the owner's API credits. Visitors can switch to free practice before starting. Without a key, only practice is available.
 
-Live mode sends selected notes and the conversation to OpenAI. Each completed interview normally uses three requests. Avoid confidential data. Download the transcript before closing the session.
+Live mode sends selected notes and the conversation to OpenAI. Each completed interview normally uses three requests. Avoid confidential data. After the second answer and feedback, choose **Download PDF report** before closing the session. Both modes generate an A4 report in memory using the bundled Carlito fonts.
