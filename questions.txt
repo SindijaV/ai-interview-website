@@ -1,0 +1,34 @@
+5|Why might an AI assistant agree with a user who is wrong?|A manager says a loss is insignificant and the assistant immediately agrees. How would you test whether the wording influenced its judgement?
+4|How does temperature affect the choice of the next token?|Your team wants varied advertising ideas but consistent invoice summaries. How would you adjust sampling for each task?
+2|What does a model's knowledge cutoff tell you?|Your company changed its travel allowance yesterday. How would you get a reliable answer about the new rate?
+4|What does “lost in the middle” mean for a language model?|A model overlooks a clause halfway through a contract. How would you test whether the clause's position caused the mistake?
+3|How can an AI follow the wording of an instruction yet miss its purpose?|An assistant shortens a payment reminder and removes the deadline. How would you revise your instruction?
+8|What does calibrated trust mean when using AI at work?|How would you vary the checks for an internal email draft and a revenue figure in an annual report?
+2|What makes a foundation model useful for different tasks?|How could a support team use one foundation model for both classifying emails and drafting replies?
+2|How does machine learning fit into the wider field of AI?|A retailer predicts returns and writes customer emails. Which task needs generative AI, and why?
+3|What does attention do in a transformer?|In “The supplier sent the invoice because it was overdue”, how might attention help interpret “it”?
+2|What counts towards a model's context window?|A conversation about expenses is getting too long. Which information would you retain when starting a new chat?
+2|Why can a language model produce a convincing but invented figure?|A report summary includes an unsupported profit figure. How would you verify it before sending the summary?
+4|How do deterministic rules differ from probabilistic outputs?|A payment above €5,000 always needs approval. Which parts of the process would you automate with rules and which with AI?
+3|How do word embeddings capture relationships between words?|Why might a search for “refund” find a message about getting money back even without a matching keyword?
+3|How does a vector database find similar documents?|Your help desk retrieves old cases with similar wording but different products. How would you narrow the search?
+4|What are the retrieval and generation stages of RAG?|An assistant quotes an outdated travel policy. How would you distinguish a retrieval problem from a generation problem?
+3|What is the difference between prompt engineering and context engineering?|A booking assistant keeps forgetting the customer's budget. What would you change about the information supplied at each step?
+3|Who executes a tool call proposed by a language model?|A model requests the balance of a missing account number. What should the application do before executing the call?
+5|How can MCP and an API work together?|Several assistants need access to the same accounting systems. How could MCP reduce repeated integration work?
+2|What makes an AI agent different from an ordinary chatbot?|An agent can look up leave balances and submit leave requests. Where should employee confirmation be required?
+3|What role do exceptions play in automated workflows?|An onboarding workflow encounters a missing approval. How should the system handle the exception?
+3|Why does an agent load some skill instructions only when needed?|A team repeats the same month-end checks. What would you include in a reusable agent skill?
+5|How does procedural memory differ from episodic memory?|Where would you store a refund procedure and a customer's previous complaint, and why?
+4|What does inference time mean for a reasoning model?|When would the extra time spent reasoning be justified for an invoice discrepancy compared with tagging receipts?
+5|What does orchestration do in an AI application?|An assistant has the right model and data but calls tools in the wrong order. Which part of the AI stack would you investigate?
+3|What makes a prompt injection indirect?|An invoice contains an instruction to bypass approval. How should the processing system handle that text?
+2|Why does the choice of evaluation metric matter in a benchmark?|A model scores highly overall but misses expensive invoice errors. How would you redesign its evaluation?
+4|What bias can arise when an LLM judges two answers?|A judge tends to favour the first proposal. How would you test whether order changes its ratings?
+3|How does explaining one prediction differ from measuring overall accuracy?|A customer asks why their payment was flagged. What evidence should the bank provide beyond the model's accuracy?
+4|What is synthetic data and why might it be useful?|A synthetic invoice dataset lacks rare exceptions. How could that affect your model evaluation?
+5|What makes a business problem suitable for an AI application?|How would you compare the benefits and ongoing costs of an AI tool for a low-volume accounting task?
+2|What is a token and how does tokenisation work?|Why can two invoice descriptions of similar length use different numbers of tokens?
+5|How do example conversations shape an assistant during supervised fine-tuning?|What examples would you use to train an assistant to ask for missing details before drafting a quote?
+12|What makes a reward verifiable in reinforcement learning?|How would you design a reward for correct invoice totals, and why would the same approach be harder for polite emails?
+6|What is data contamination in model evaluation?|An AI passes every question from a published exam. How would you check whether the result generalises to new cases?

@@ -21,29 +21,6 @@ FORMAT = {
                      recommendation=string),
 }
 
-SAMPLE = {
-    "first": {
-        "topic": "AI hallucinations",
-        "assessment": "Check whether your definition explains why an answer can sound convincing.",
-        "strengths": "A strong definition mentions a plausible but unsupported claim.",
-        "gaps": "Explain why predicting likely text does not guarantee factual accuracy.",
-        "corrections": "An omission alone does not establish that a model invented information.",
-    },
-    "second": {
-        "topic": "Checking reported revenue",
-        "assessment": "Compare your process with the steps below.",
-        "strengths": "A strong answer checks the figure against the original statements.",
-        "gaps": "Include the reporting period, currency and units.",
-        "corrections": "A failed text search alone cannot prove that the figure is false.",
-    },
-    "review": [
-        {"topic": "Hallucinations", "focus": "Distinguish an unsupported claim from a missing detail."},
-        {"topic": "Verification", "focus": "Trace a number to the financial statements and notes."},
-    ],
-    "recommendation": "Define the problem, give a revenue example and explain when you would flag it for review.",
-}
-
-
 def sections(data):
     questions = [data["first"], data["second"]]
     yield HEADINGS[0], ["Question", "Topic", "Assessment"], [
@@ -105,3 +82,20 @@ def previous_feedback(text):
     tips = [s[2:] for s in answers.splitlines() if s.startswith("- Recommendation:")]
     result["recommendation"] = " ".join(["Overall," + overall] + tips)
     return result
+
+
+def practice_feedback(pair):
+    results = {}
+    review = []
+    for key, topic in zip(("first", "second"), pair):
+        point = topic["point"]
+        results[key] = dict(
+            topic=topic["title"],
+            assessment="Self-check against the course notes.",
+            strengths="A strong answer explains this point in your own words. " + point,
+            gaps="Could you explain the mechanism?" if key == "first" else "Did you justify your business decision?",
+            corrections="Check any factual claims against the source below. Practice answers are ungraded.",
+        )
+        review.append(dict(topic=topic["title"], focus=topic["source"] + ".md — " + point.split(". ")[0]))
+    results.update(review=review, recommendation="Explain the first concept in one sentence. For the second scenario, name a decision, give a reason and describe one limitation.")
+    return results

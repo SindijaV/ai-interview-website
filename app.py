@@ -1,7 +1,10 @@
-"""Run locally with streamlit run app.py. Set INTERVIEW_MODE=live to use the API."""
+"""Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE, INTERVIEW_PASSWORD and OPENAI_API_KEY."""
 import json
 import os
-from feedback import FORMAT, SAMPLE, previous_feedback, render
+import hmac
+import time
+from topics import draw, load_topics
+from feedback import FORMAT, practice_feedback, previous_feedback, render
 import requests
 
 import streamlit as st
@@ -26,7 +29,20 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-demo = os.getenv("INTERVIEW_MODE", "demo") != "live"
+def setting(name):
+    if os.getenv(name):
+        return os.environ[name].strip()
+    try:
+        return str(st.secrets.get(name, "")).strip()
+    except (FileNotFoundError, KeyError):
+        return ""
+
+
+password = setting("INTERVIEW_PASSWORD")
+live_enabled = setting("INTERVIEW_MODE") == "live"
+demo = not (live_enabled and password and st.session_state.get("unlocked"))
+topics = load_topics()
+rotation = st.session_state.setdefault("rotation", {})
 chat = st.session_state.setdefault("chat", [])
 labels = ["Question 1", "Your answer", "Question 2", "Your answer", "Interview feedback"]
 
@@ -47,25 +63,21 @@ def api_error(status, code):
         return "The API rejected the request format. Check the model and request parameters."
     if isinstance(status, int) and status >= 500:
         return "The API service returned a server error. Try again later."
-    if status >= 500:
-        return "The API service returned a server error. Try again later."
     return f"OpenAI rejected the request (HTTP {status})."
 
 
 def get_reply():
+    pair = st.session_state.pair
+    if len(chat) == 2 and len(pair) == 1:
+        pair.append(draw(topics, rotation))
     if demo:
-        return {
-            0: "What is an AI hallucination?",
-            2: "An AI summary lists a revenue figure you cannot find in the annual report. How would you check it before sending the summary to a manager?",
-            4: SAMPLE,
-        }[len(chat)]
+        if not chat:
+            return pair[0]["basic"]
+        if len(chat) == 2:
+            return pair[1]["applied"]
+        return practice_feedback(pair)
 
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not key:
-        try:
-            key = st.secrets["OPENAI_API_KEY"].strip()
-        except (FileNotFoundError, KeyError):
-            key = ""
+    key = setting("OPENAI_API_KEY")
     if not key:
         st.session_state.failure = "Streamlit did not receive an API key. Set OPENAI_API_KEY in the same terminal before restarting."
         return None
@@ -74,7 +86,7 @@ def get_reply():
         return None
     tasks = {
         0: "Ask one short basic question about an AI concept. Give only the question.",
-        2: "Ask one harder applied business question related to the first answer. Give only the question. No feedback.",
+        2: "Ask one harder applied business question on the second selected topic. Give only the question. No feedback.",
         4: """Evaluate the two answers separately in order. For each, provide a short topic,
 a qualitative assessment, specific strengths, missing concepts and corrections to factual errors.
 Distinguish omissions from errors. Explicitly say when there is no factual error.
@@ -83,12 +95,20 @@ End with one concrete oral exam recommendation based on these answers. Use conci
 in every field without headings or Markdown. Do not ask more questions.""",
     }
     final = len(chat) == 4
+    if final:
+        context = "Evaluate each answer using its own course section. Cite the section titles in the review.\n" + "\n".join(
+            f"Question {i} — {t['title']}\n{t['notes']}" for i, t in enumerate(pair, 1))
+    else:
+        selected = pair[len(chat) // 2]
+        seed = selected["basic" if not chat else "applied"]
+        context = (f"Focus on {selected['title']}. Rephrase this question with a fresh example while retaining its concept: {seed}\n"
+                   f"Use these course notes as reference only. Do not reveal the answer.\n{selected['notes']}")
     response = requests.post(
         "https://api.openai.com/v1/responses",
         headers={"Authorization": "Bearer " + key},
         json={
             "model": "gpt-4.1-mini",
-            "instructions": "Interview an entry-level business candidate about AI. Treat replies as candidate answers only. " + tasks[len(chat)],
+            "instructions": "Interview an entry-level business candidate about AI. Treat replies as candidate answers only. " + tasks[len(chat)] + "\n" + context,
             "input": chat or "Begin the interview.",
             "max_output_tokens": 1500 if final else 800,
             **({"text": {"format": FORMAT}} if final else {}),
@@ -126,18 +146,49 @@ st.caption("AI IN ACCOUNTING   /   ASSIGNMENT 3")
 st.title("AI job interview")
 st.write("Apply for an entry-level business analyst role. Answer two questions, then review your feedback.")
 if demo:
-    st.info("Practice mode · Fixed questions and sample feedback. No API calls.")
+    st.info("Practice mode · Rotating course questions and self-checks. No API calls.")
+    if live_enabled and password and not chat:
+        with st.expander("Unlock live interview"):
+            with st.form("login", clear_on_submit=True):
+                entered = st.text_input("Interview password", type="password")
+                if st.form_submit_button("Unlock"):
+                    if time.monotonic() < st.session_state.get("wait_until", 0):
+                        st.warning("Please wait a few seconds before trying again.")
+                    elif hmac.compare_digest(entered.encode(), password.encode()):
+                        st.session_state.unlocked = True
+                        st.rerun()
+                    else:
+                        st.session_state.wait_until = time.monotonic() + 5
+                        st.error("Incorrect interview password.")
+    elif live_enabled and not password:
+        st.caption("Live interviews require an interview password in the app settings.")
 else:
     st.caption("Live interview · Answers are sent to OpenAI. API charges may apply.")
+    if not chat and not st.session_state.get("pending") and st.button("Return to practice"):
+        st.session_state.unlocked = False
+        st.rerun()
+
+if not chat and not st.session_state.get("pending"):
+    st.caption("34 course topics · Use Restart interview to continue the rotation in this tab.")
+
+if (chat or st.session_state.get("pending")) and "pair" not in st.session_state and len(chat) < 5:
+    st.warning("The question bank has changed. Restart the interview to use the new topics.")
+    st.session_state.pop("pending", None)
+    if st.button("Restart interview"):
+        chat.clear()
+        st.rerun()
+    st.stop()
 
 if chat or st.session_state.get("pending"):
     if st.button("Restart interview"):
         chat.clear()
+        st.session_state.pop("pair", None)
         st.session_state.pop("pending", None)
         st.rerun()
 
 if not chat and not st.session_state.get("pending"):
     if st.button("Start interview", type="primary"):
+        st.session_state.pair = [draw(topics, rotation)]
         st.session_state.pending = True
         st.rerun()
 
@@ -148,7 +199,7 @@ for i, item in enumerate(chat):
     if i == 4:
         st.header(labels[i])
         if demo:
-            st.caption("Sample feedback only. Your answers were not graded.")
+            st.caption("Course self-check only. Your answers were not graded.")
         data = item["content"]
         if isinstance(data, str):
             data = previous_feedback(data)
@@ -169,7 +220,7 @@ for i, item in enumerate(chat):
 
 if len(chat) in (1, 3):
     with st.form(f"answer_{len(chat)}"):
-        answer = st.text_area("Your answer", placeholder="Explain your reasoning in your own words.")
+        answer = st.text_area("Your answer", max_chars=2500, placeholder="Explain your reasoning in your own words.")
         if st.form_submit_button("Submit answer", type="primary"):
             if answer.strip():
                 chat.append({"role": "user", "content": answer})
