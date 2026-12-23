@@ -1,5 +1,7 @@
 """Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE=live and OPENAI_API_KEY."""
 import json
+from math import ceil
+from time import monotonic
 import os
 from grading import RUBRIC, grade, grading_context, no_attempt, explicit_error
 from topics import draw, load_topics
@@ -35,6 +37,11 @@ st.markdown("""
 .evaluation strong {color:#215D98}
 .evaluation p {margin:0 0 .65rem}
 .evaluation p:last-child {border-left:3px solid #215D98;padding:.6rem 1rem;background:#EDF4FC}
+.interview-clock {display:flex;align-items:center;justify-content:space-between;
+    padding:.55rem .95rem;gap:.8rem;border-left:3px solid #215D98;background:#EDF4FC;
+    color:#17365D;border-radius:4px;font-size:1rem}
+.interview-clock strong {font-variant-numeric:tabular-nums;font-size:1.35rem}
+.interview-clock.ending {color:#824100;background:#FFF4DC;border-color:#BB6500}
 </style>
 """, unsafe_allow_html=True)
 
@@ -53,6 +60,30 @@ topics = load_topics()
 rotation = st.session_state.setdefault("rotation", {})
 chat = st.session_state.setdefault("chat", [])
 labels = ["Question 1", "Your answer", "Question 2", "Your answer", "Interview feedback"]
+
+
+def clock_text(seconds):
+    remaining = max(0, ceil(seconds))
+    if not remaining:
+        label = "Time’s up. You can still finish and submit your answers."
+    elif remaining <= 60:
+        label = "Final minute"
+    else:
+        label = "Time left for both questions"
+    return label, f"{remaining // 60:02d}:{remaining % 60:02d}"
+
+
+# Refresh only this fragment so typing and API requests are never interrupted.
+@st.fragment(run_every=1)
+def interview_clock():
+    deadline = st.session_state.get("deadline")
+    if deadline is None:
+        return
+    seconds = deadline - monotonic()
+    label, display = clock_text(seconds)
+    style = " ending" if seconds <= 60 else ""
+    st.html(f'<div class="interview-clock{style}" role="timer"><span>{label}</span>'
+            f'<strong>{display}</strong></div>')
 
 
 def api_error(status, code):
@@ -146,7 +177,7 @@ if live_enabled and not chat and not st.session_state.get("pending"):
         st.rerun()
 
 if not chat and not st.session_state.get("pending"):
-    st.caption("34 course topics · Use Restart interview to continue the rotation in this tab.")
+    st.caption("5 minutes for both questions · You can finish after the timer ends.")
 
 if (chat or st.session_state.get("pending")) and len(chat) < 5 and (
     not st.session_state.get("pair") or "criteria" not in st.session_state.pair[0]
@@ -155,18 +186,21 @@ if (chat or st.session_state.get("pending")) and len(chat) < 5 and (
     st.session_state.pop("pending", None)
     if st.button("Restart interview"):
         chat.clear()
+        st.session_state.pop("deadline", None)
         st.rerun()
     st.stop()
 
 if chat or st.session_state.get("pending"):
     if st.button("Restart interview"):
         chat.clear()
+        st.session_state.pop("deadline", None)
         st.session_state.pop("pair", None)
         st.session_state.pop("pending", None)
         st.rerun()
 
 if not chat and not st.session_state.get("pending"):
     if st.button("Start interview", type="primary"):
+        st.session_state.deadline = monotonic() + 300
         st.session_state.pair = [draw(topics, rotation)]
         st.session_state.pending = True
         st.rerun()
@@ -198,10 +232,13 @@ for i, item in enumerate(chat):
         st.text(item["content"])
 
 if len(chat) in (1, 3):
+    interview_clock()
     with st.form(f"answer_{len(chat)}"):
         answer = st.text_area("Your answer", max_chars=2500, placeholder="Explain your reasoning in your own words.")
         if st.form_submit_button("Submit answer", type="primary"):
             if answer.strip():
+                if len(chat) == 3:
+                    st.session_state.pop("deadline", None)
                 chat.append({"role": "user", "content": answer})
                 st.session_state.pending = True
                 st.rerun()
