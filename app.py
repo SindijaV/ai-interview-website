@@ -1,8 +1,6 @@
-"""Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE, INTERVIEW_PASSWORD and OPENAI_API_KEY."""
+"""Run locally with streamlit run app.py. Live mode requires INTERVIEW_MODE=live and OPENAI_API_KEY."""
 import json
 import os
-import hmac
-import time
 from topics import draw, load_topics
 from feedback import FORMAT, practice_feedback, previous_feedback, render
 import requests
@@ -38,9 +36,8 @@ def setting(name):
         return ""
 
 
-password = setting("INTERVIEW_PASSWORD")
-live_enabled = setting("INTERVIEW_MODE") == "live"
-demo = not (live_enabled and password and st.session_state.get("unlocked"))
+live_enabled = setting("INTERVIEW_MODE") == "live" and bool(setting("OPENAI_API_KEY"))
+demo = not live_enabled or st.session_state.get("practice", False)
 topics = load_topics()
 rotation = st.session_state.setdefault("rotation", {})
 chat = st.session_state.setdefault("chat", [])
@@ -147,25 +144,12 @@ st.title("AI job interview")
 st.write("Apply for an entry-level business analyst role. Answer two questions, then review your feedback.")
 if demo:
     st.info("Practice mode · Rotating course questions and self-checks. No API calls.")
-    if live_enabled and password and not chat:
-        with st.expander("Unlock live interview"):
-            with st.form("login", clear_on_submit=True):
-                entered = st.text_input("Interview password", type="password")
-                if st.form_submit_button("Unlock"):
-                    if time.monotonic() < st.session_state.get("wait_until", 0):
-                        st.warning("Please wait a few seconds before trying again.")
-                    elif hmac.compare_digest(entered.encode(), password.encode()):
-                        st.session_state.unlocked = True
-                        st.rerun()
-                    else:
-                        st.session_state.wait_until = time.monotonic() + 5
-                        st.error("Incorrect interview password.")
-    elif live_enabled and not password:
-        st.caption("Live interviews require an interview password in the app settings.")
 else:
     st.caption("Live interview · Answers are sent to OpenAI. API charges may apply.")
-    if not chat and not st.session_state.get("pending") and st.button("Return to practice"):
-        st.session_state.unlocked = False
+
+if live_enabled and not chat and not st.session_state.get("pending"):
+    if st.button("Switch to live interview" if demo else "Switch to free practice"):
+        st.session_state.practice = not demo
         st.rerun()
 
 if not chat and not st.session_state.get("pending"):

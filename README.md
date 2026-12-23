@@ -8,6 +8,6 @@ The bank contains 34 sections from IBM Technology, Anthropic Academy and Karpath
 
 ## Live interviews
 
-In Streamlit Secrets or the local environment, set `INTERVIEW_MODE` to `live`, set a strong unique `INTERVIEW_PASSWORD` and supply `OPENAI_API_KEY`. Never commit these values. Share only the interview password privately with intended users. Select **Unlock live interview** before starting. The password controls access to the paid mode, not a spending limit. Return to practice after use.
+Set `INTERVIEW_MODE` to `live` and supply `OPENAI_API_KEY` in Streamlit Secrets or the local environment. Keep the key out of Git. Anyone with access to the site can start a live interview and use the owner's API credits. Visitors can switch to free practice before starting. Without a key, only practice is available.
 
 Live mode sends selected notes and the conversation to OpenAI. Each completed interview normally uses three requests. Avoid confidential data. Download the transcript before closing the session.
